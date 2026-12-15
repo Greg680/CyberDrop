@@ -19,6 +19,8 @@ app.use((req, res, next) => {
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
 });
+app.use('/api/auth', require('./routes/auth'));
+app.use('/api/users', require('./routes/users'));
 
 // Any other /api path is an unknown endpoint
 app.use('/api', (req, res) => {

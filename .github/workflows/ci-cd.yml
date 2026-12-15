@@ -1,0 +1,89 @@
+# CyberDrop CI/CD: every push to main is tested, deployed to AWS and smoke-tested.
+name: CI/CD
+on:
+  push:
+    branches: [main]
+    
+jobs:
+  # 1. Run automated tests on a temporary PostgreSQL database
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: cyberdrop_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/cyberdrop_test
+      JWT_SECRET: ci-test-secret
+      ENCRYPTION_KEY: 0000000000000000000000000000000000000000000000000000000000000001
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  # 2. Deploy to AWS with Terraform
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+      TF_VAR_repo_url: ${{ github.server_url }}/${{ github.repository }}.git
+      TF_VAR_commit_sha: ${{ github.sha }}
+      TF_VAR_db_password: ${{ secrets.DB_PASSWORD }}
+      TF_VAR_jwt_secret: ${{ secrets.JWT_SECRET }}
+      TF_VAR_encryption_key: ${{ secrets.ENCRYPTION_KEY }}
+      TF_VAR_nvd_api_key: ${{ secrets.NVD_API_KEY }}
+    outputs:
+      public_ip: ${{ steps.ip.outputs.public_ip }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - run: terraform init -input=false -backend-config="bucket=${{ secrets.TF_STATE_BUCKET }}"
+      - run: terraform apply -auto-approve -input=false
+      - id: ip
+        run: echo "public_ip=$(terraform output -raw public_ip)" >> "$GITHUB_OUTPUT"
+
+  # 3. Smoke test: wait for server to boot then check for response
+  smoke-test:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait for /api/health on the live server (up to 10 minutes)
+        run: |
+          URL="http://${{ needs.deploy.outputs.public_ip }}/api/health"
+          echo "Checking $URL"
+          for i in $(seq 1 60); do
+            if curl -fsS --max-time 5 "$URL" | grep -q '"status":"ok"'; then
+              echo "Smoke test passed after $((i * 10)) seconds"
+              echo "### Deployed: http://${{ needs.deploy.outputs.public_ip }}" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Server did not respond in time"
+          exit 1

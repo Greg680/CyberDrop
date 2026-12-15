@@ -1,6 +1,6 @@
 #!/bin/bash
-# terraform fills in the ${} values. Progress is logged to /var/log/cyberdrop-setup.log
-set -euxo pipefail
+# terraform fills in the passwords, keys, repo values. Progress is logged to /var/log/cyberdrop-setup.log
+set -euo pipefail
 exec > /var/log/cyberdrop-setup.log 2>&1
 
 # 1 GB of swap (fixed a bug where it aborted build)

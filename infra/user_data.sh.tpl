@@ -9,9 +9,10 @@ chmod 600 /swapfile
 mkswap /swapfile
 swapon /swapfile
 
-apt-get update -y
+# ubuntu packages mirrors mid update
+for i in 1 2 3; do apt-get update -y && break || sleep 20; done
 apt-get install -y git curl ca-certificates postgresql
-curl -fsSL https://deb.nodesource.com/setup_26.x | bash -
+curl -fsSL https://deb.nodesource.com/setup_26.x | bash - || echo "NodeSource set-up failed; using Ubuntu's Node.js"
 apt-get install -y nodejs
 npm install -g pm2
 

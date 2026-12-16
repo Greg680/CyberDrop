@@ -21,6 +21,13 @@ app.get('/api/health', (req, res) => {
 });
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/users', require('./routes/users'));
+app.use('/api/search', require('./routes/search'));
+
+const { itemNotes, notes } = require('./routes/notes');
+
+app.use('/api/watchlist/:itemId/notes', itemNotes);
+app.use('/api/watchlist', require('./routes/watchlist'));
+app.use('/api/notes', notes);
 
 // Any other /api path is an unknown endpoint
 app.use('/api', (req, res) => {

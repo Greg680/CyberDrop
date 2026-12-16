@@ -1,10 +1,10 @@
-// Test database helpers create tables once, empty before each test.
+// Shared test helper, empty tables before each test.
 const fs = require('fs');
 const path = require('path');
-const db = require('../../src/db');
+const db = require('../src/db');
 
 async function setupDatabase() {
-  const schema = fs.readFileSync(path.join(__dirname, '..', '..', 'db', 'schema.sql'), 'utf8');
+  const schema = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8');
   await db.query(schema);
 }
 

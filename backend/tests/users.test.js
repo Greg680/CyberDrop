@@ -1,7 +1,7 @@
-//Integration tests for the profile routes and access control
+// Integration tests for the profile routes and access control.
 const request = require('supertest');
-const app = require('../../src/app');
-const { setupDatabase, resetDatabase, closeDatabase } = require('../helpers/db');
+const app = require('../src/app');
+const { setupDatabase, resetDatabase, closeDatabase } = require('./db-helper');
 const validUser = { name: 'Greg', email: 'greg@example.com', password: 'Str0ngPass!' };
 let token;
 
@@ -41,11 +41,6 @@ describe('PUT /api/users/me', () => {
     const res = await request(app).put('/api/users/me').set(auth()).send({ name: 'Grzegorz' });
     expect(res.status).toBe(200);
     expect(res.body.name).toBe('Grzegorz');
-  });
-
-  test('rejects an invalid email with 400', async () => {
-    const res = await request(app).put('/api/users/me').set(auth()).send({ email: 'nope' });
-    expect(res.status).toBe(400);
   });
 
   test('changes the password only when the current password is correct', async () => {

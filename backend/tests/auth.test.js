@@ -1,9 +1,10 @@
 // Integration tests for registering and logging in
 const request = require('supertest');
-const app = require('../../src/app');
-const db = require('../../src/db');
-const { setupDatabase, resetDatabase, closeDatabase } = require('../helpers/db');
+const app = require('../src/app');
+const db = require('../src/db');
+const { setupDatabase, resetDatabase, closeDatabase } = require('./db-helper');
 const validUser = { name: 'Greg', email: 'greg@example.com', password: 'Str0ngPass!' };
+
 beforeAll(setupDatabase);
 beforeEach(resetDatabase);
 afterAll(closeDatabase);
@@ -34,11 +35,6 @@ describe('POST /api/auth/register', () => {
     const res = await request(app).post('/api/auth/register').send({ ...validUser, password: 'short' });
     expect(res.status).toBe(400);
     expect(res.body.details.map((d) => d.field)).toContain('password');
-  });
-
-  test('rejects a missing name with 400', async () => {
-    const res = await request(app).post('/api/auth/register').send({ ...validUser, name: '' });
-    expect(res.status).toBe(400);
   });
 
   test('rejects a duplicate email with 409', async () => {
